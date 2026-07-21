@@ -22,7 +22,9 @@ const router = express.Router();
 // GET /api/leads/mine - Get current employee's leads
 router.get('/mine', requireEmployee, getMyLeads);
 
-// GET /api/leads/all - Get all leads (admin only)
+// GET /api/leads  or  /api/leads/all - All leads (admin only)
+// Frontend api.ts calls GET /leads, so both paths are registered.
+router.get('/',    requireAdmin, getAllLeads);
 router.get('/all', requireAdmin, getAllLeads);
 
 // GET /api/leads/export - CSV export (admin only)

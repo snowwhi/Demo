@@ -9,9 +9,9 @@ export const loginValidators = [
   body('password').notEmpty().withMessage('Password is required')
 ];
 
+// forceLogin only needs credentials; role is determined from the DB record
 export const forceLoginValidators = [
   ...loginValidators,
-  body('role').isIn(['employee', 'admin']).withMessage('Role must be employee or admin')
 ];
 
 export const forgotPasswordValidators = [

@@ -216,6 +216,15 @@ export const updateLead = async (req, res, next) => {
       );
     }
 
+    // When a lead is (re-)marked hot, reset the admin-review flag so the
+    // notification badge reappears for the admin to review it again.
+    if (req.body.status === 'hot' && existing.status !== 'hot') {
+      await connection.query(
+        'UPDATE leads SET hot_reviewed_by_admin = 0 WHERE id = ?',
+        [leadId]
+      );
+    }
+
     await connection.commit();
     const lead = await loadFullLead(pool, leadId);
     res.json({ success: true, data: lead });
