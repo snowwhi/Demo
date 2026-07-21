@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { updateLeadStatus, deleteLead } from "@/store/leadsSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CopyIcon } from "@/components/AppShell";
 import { sourceIcon } from "@/routes/dashboard.index";
@@ -30,6 +31,7 @@ function MyLeads() {
   const dispatch = useAppDispatch();
   const user = useAppSelector(s => s.auth.user);
   const allLeads = useAppSelector(s => s.leads.items);
+  const loading = useAppSelector(s => s.leads.loading);
   const [tab, setTab] = useState<"all" | LeadStatus>("all");
   const [detail, setDetail] = useState<Lead | null>(null);
 
@@ -48,7 +50,11 @@ function MyLeads() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">My leads</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {today} submitted today · {mine.length} total
+          {loading ? (
+            <Skeleton className="inline-block h-4 w-32" />
+          ) : (
+            <>{today} submitted today · {mine.length} total</>
+          )}
         </p>
       </div>
 
@@ -71,7 +77,52 @@ function MyLeads() {
         ))}
       </div>
 
-      {filtered.length === 0 ? (
+      {loading && mine.length === 0 ? (
+        <>
+          {/* Desktop skeleton */}
+          <div className="hidden overflow-hidden rounded-xl border border-border md:block">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Client</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i} className="border-t border-border">
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-28" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-24" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-5 w-16 rounded-md" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-28" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-5 w-16 rounded-full" /></td>
+                    <td className="px-4 py-3 text-right"><Skeleton className="ml-auto h-8 w-20" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* Mobile skeleton */}
+          <div className="space-y-3 md:hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-48" />
+                  </div>
+                  <Skeleton className="h-5 w-14 rounded-full" />
+                </div>
+                <Skeleton className="mt-2 h-3 w-36" />
+              </div>
+            ))}
+          </div>
+        </>
+      ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
           No leads to show. Submit one from the New lead page.
         </div>

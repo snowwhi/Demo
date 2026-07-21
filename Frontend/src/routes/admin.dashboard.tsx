@@ -6,6 +6,7 @@ import { fetchDashboardStats, fetchLeadsByStatus, fetchLeadsByEmployee, fetchUpc
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/admin/dashboard")({
   ssr: false,
@@ -69,7 +70,14 @@ function AdminDashboard() {
             <div className="text-sm font-medium">Leads by status</div>
             <div className="mt-4 h-64">
               {loading && !statusData.length ? (
-                <div className="h-full flex items-center justify-center text-sm text-muted-foreground animate-pulse">Loading...</div>
+                <div className="flex h-full flex-col items-center justify-center gap-3">
+                  <Skeleton className="h-32 w-32 rounded-full" />
+                  <div className="flex gap-3">
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                </div>
               ) : (
                 <ResponsiveContainer>
                   <PieChart>
@@ -88,7 +96,16 @@ function AdminDashboard() {
             <div className="text-sm font-medium">Leads per employee</div>
             <div className="mt-4 h-64">
               {loading && !perEmployee.length ? (
-                <div className="h-full flex items-center justify-center text-sm text-muted-foreground animate-pulse">Loading...</div>
+                <div className="flex h-full flex-col justify-end gap-2 px-4">
+                  {[80, 55, 70, 40, 65].map((h, i) => (
+                    <div key={i} className="flex items-end gap-2">
+                      <Skeleton className="w-8 rounded-sm" style={{ height: `${h}%` }} />
+                    </div>
+                  ))}
+                  <div className="flex gap-2 pt-1">
+                    {[1,2,3,4,5].map(i => <Skeleton key={i} className="h-3 w-8" />)}
+                  </div>
+                </div>
               ) : (
                 <ResponsiveContainer>
                   <BarChart data={perEmployee}>
@@ -107,7 +124,17 @@ function AdminDashboard() {
         <div className="rounded-xl border border-border bg-card p-6">
           <div className="text-sm font-medium">Upcoming meetings (next 7 days)</div>
           {loading && upcomingMeetings.length === 0 ? (
-            <div className="mt-4 text-sm text-muted-foreground animate-pulse">Loading...</div>
+            <ul className="mt-3 divide-y divide-border">
+              {[1, 2, 3].map(i => (
+                <li key={i} className="flex items-center justify-between py-3">
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-48" />
+                  </div>
+                  <Skeleton className="h-3 w-24" />
+                </li>
+              ))}
+            </ul>
           ) : upcomingMeetings.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">No meetings scheduled.</p>
           ) : (
@@ -135,9 +162,13 @@ function Stat({ label, value, accent, loading }: { label: string; value: number;
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={`mt-2 text-3xl font-semibold ${accent ? "text-primary" : ""} ${loading ? "opacity-50" : ""}`}>
-        {loading && value === 0 ? "-" : value}
-      </div>
+      {loading && value === 0 ? (
+        <Skeleton className="mt-2 h-8 w-16" />
+      ) : (
+        <div className={`mt-2 text-3xl font-semibold ${accent ? "text-primary" : ""}`}>
+          {value}
+        </div>
+      )}
     </div>
   );
 }

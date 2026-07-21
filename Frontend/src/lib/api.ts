@@ -81,10 +81,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ email })
       }),
-    resetPassword: (token: string, password: string) => 
+    resetPassword: (token: string, newPassword: string) => 
       request<{ message: string }>('/auth/reset-password', {
         method: 'POST',
-        body: JSON.stringify({ token, password })
+        body: JSON.stringify({ token, newPassword })
       }),
   },
   leads: {

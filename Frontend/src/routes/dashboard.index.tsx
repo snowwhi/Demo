@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { createLead, fetchMyLeads } from "@/store/leadsSlice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +63,7 @@ function NewLeadPage() {
   }, [dispatch]);
 
   const selectedCountry = useMemo(() => COUNTRIES.find(c => c.code === countryCode) ?? COUNTRIES[0], [countryCode]);
+  const loading = useAppSelector(s => s.leads.loading);
   const todaysLeads = leads.filter(l => l.employeeId === user?.id && new Date(l.createdAt).toDateString() === new Date().toDateString());
 
   const toggleSource = (s: string) => {
@@ -143,7 +145,11 @@ function NewLeadPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">New lead</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          You've submitted <span className="font-medium text-foreground">{todaysLeads.length}</span> {todaysLeads.length === 1 ? "lead" : "leads"} today.
+          {loading ? (
+            <Skeleton className="inline-block h-4 w-40" />
+          ) : (
+            <>You've submitted <span className="font-medium text-foreground">{todaysLeads.length}</span> {todaysLeads.length === 1 ? "lead" : "leads"} today.</>
+          )}
         </p>
       </div>
 

@@ -8,6 +8,7 @@ import { fetchEmployees } from "@/store/employeesSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
 import type { Lead, LeadStatus } from "@/store/types";
 import { toast } from "sonner";
@@ -33,7 +34,7 @@ function AdminLeads() {
   const employees = useAppSelector(s => s.employees.items);
 
   useEffect(() => {
-    dispatch(fetchAllLeads({ limit: 5000 })); // Fetch enough for client-side filtering to work as before
+    dispatch(fetchAllLeads({ limit: 5000 }));
     dispatch(fetchEmployees());
   }, [dispatch]);
 
@@ -105,7 +106,7 @@ function AdminLeads() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">All leads</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {loading ? "Loading leads..." : `${filtered.length} matching · ${leads.length} total`}
+              {loading ? "Loading leads…" : `${filtered.length} matching · ${leads.length} total`}
             </p>
           </div>
           <Button variant="outline" onClick={exportCsv} disabled={loading}><Download className="mr-2 h-4 w-4" /> Export CSV</Button>
@@ -166,69 +167,85 @@ function AdminLeads() {
               </tr>
             </thead>
             <tbody>
-              {paged.map(l => {
-                const emp = employees.find(e => e.id === l.employeeId);
-                return (
-                  <tr key={l.id} onClick={() => { setDetail(l); if (l.status === "hot" && !l.hotReviewedByAdmin) dispatch(reviewHotLead(l.id)); }} className="cursor-pointer border-t border-border hover:bg-accent/5">
-                    <td className="px-3 py-3">
-                      <div className="font-medium flex items-center gap-2">
-                        {l.clientName}
-                        {l.status === "hot" && !l.hotReviewedByAdmin && (
-                          <span className="h-2 w-2 rounded-full bg-primary" title="New Hot Lead" />
-                        )}
-                      </div>
-                      {l.meetingDate && <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-primary"><Calendar className="h-3 w-3" /> {new Date(l.meetingDate).toLocaleDateString()}</div>}
-                    </td>
-                    <td className="px-3 py-3 text-muted-foreground">
-                      {l.countryCode} {l.phone}
-                      <CopyIcon value={`${l.countryCode}${l.phone}`} label="phone" />
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {l.sources.map(s => (
-                          <span key={s} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs">
-                            {sourceIcon(s, "h-3 w-3")}{s}
-                          </span>
-                        ))}
-                      </div>
-                      {l.sourceLink && <CopyIcon value={l.sourceLink} label="link" />}
-                    </td>
-                    <td className="px-3 py-3 text-muted-foreground">{emp?.name ?? "—"}</td>
-                    <td className="px-3 py-3 text-muted-foreground">{new Date(l.createdAt).toLocaleDateString()}</td>
-                    <td className="px-3 py-3">
-                      {l.status === "hot" ? <Badge className="bg-primary">Hot</Badge>
-                        : l.status === "converted" ? <Badge variant="secondary">Converted</Badge>
-                        : <Badge variant="outline">New</Badge>}
-                    </td>
-                    <td className="px-3 py-3 text-right" onClick={e => e.stopPropagation()}>
-                      <div className="flex justify-end gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => dispatch(updateLeadStatus({ id: l.id, status: l.status === "hot" ? "new" : "hot" }))}>
-                          <Flame className={`h-4 w-4 ${l.status === "hot" ? "text-primary" : ""}`} />
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => dispatch(updateLeadStatus({ id: l.id, status: "converted" }))}>
-                          <CheckCircle2 className="h-4 w-4" />
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => {
-                          const d = prompt("Meeting date/time (YYYY-MM-DDTHH:MM)", new Date(Date.now() + 86400000).toISOString().slice(0, 16));
-                          if (d) { dispatch(scheduleMeeting({ id: l.id, date: new Date(d).toISOString() })); toast.success("Meeting scheduled"); }
-                        }}>
-                          <Calendar className="h-4 w-4" />
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => { 
-                          if (confirm("Are you sure you want to delete this lead?")) {
-                            dispatch(deleteLead(l.id)); 
-                            toast.success("Lead deleted"); 
-                          }
-                        }}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </td>
+              {loading && leads.length === 0 ? (
+                Array.from({ length: 8 }).map((_, i) => (
+                  <tr key={i} className="border-t border-border">
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-28" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-24" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-5 w-16 rounded-md" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-3 py-3"><Skeleton className="h-5 w-16 rounded-full" /></td>
+                    <td className="px-3 py-3 text-right"><Skeleton className="ml-auto h-8 w-24" /></td>
                   </tr>
-                );
-              })}
-              {paged.length === 0 && (
-                <tr><td colSpan={7} className="px-3 py-12 text-center text-sm text-muted-foreground">No leads match your filters.</td></tr>
+                ))
+              ) : (
+                <>
+                  {paged.map(l => {
+                    const emp = employees.find(e => e.id === l.employeeId);
+                    return (
+                      <tr key={l.id} onClick={() => { setDetail(l); if (l.status === "hot" && !l.hotReviewedByAdmin) dispatch(reviewHotLead(l.id)); }} className="cursor-pointer border-t border-border hover:bg-accent/5">
+                        <td className="px-3 py-3">
+                          <div className="font-medium flex items-center gap-2">
+                            {l.clientName}
+                            {l.status === "hot" && !l.hotReviewedByAdmin && (
+                              <span className="h-2 w-2 rounded-full bg-primary" title="New Hot Lead" />
+                            )}
+                          </div>
+                          {l.meetingDate && <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-primary"><Calendar className="h-3 w-3" /> {new Date(l.meetingDate).toLocaleDateString()}</div>}
+                        </td>
+                        <td className="px-3 py-3 text-muted-foreground">
+                          {l.countryCode} {l.phone}
+                          <CopyIcon value={`${l.countryCode}${l.phone}`} label="phone" />
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {l.sources.map(s => (
+                              <span key={s} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs">
+                                {sourceIcon(s, "h-3 w-3")}{s}
+                              </span>
+                            ))}
+                          </div>
+                          {l.sourceLink && <CopyIcon value={l.sourceLink} label="link" />}
+                        </td>
+                        <td className="px-3 py-3 text-muted-foreground">{emp?.name ?? "—"}</td>
+                        <td className="px-3 py-3 text-muted-foreground">{new Date(l.createdAt).toLocaleDateString()}</td>
+                        <td className="px-3 py-3">
+                          {l.status === "hot" ? <Badge className="bg-primary">Hot</Badge>
+                            : l.status === "converted" ? <Badge variant="secondary">Converted</Badge>
+                            : <Badge variant="outline">New</Badge>}
+                        </td>
+                        <td className="px-3 py-3 text-right" onClick={e => e.stopPropagation()}>
+                          <div className="flex justify-end gap-1">
+                            <Button size="sm" variant="ghost" onClick={() => dispatch(updateLeadStatus({ id: l.id, status: l.status === "hot" ? "new" : "hot" }))}>
+                              <Flame className={`h-4 w-4 ${l.status === "hot" ? "text-primary" : ""}`} />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => dispatch(updateLeadStatus({ id: l.id, status: "converted" }))}>
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => {
+                              const d = prompt("Meeting date/time (YYYY-MM-DDTHH:MM)", new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+                              if (d) { dispatch(scheduleMeeting({ id: l.id, date: new Date(d).toISOString() })); toast.success("Meeting scheduled"); }
+                            }}>
+                              <Calendar className="h-4 w-4" />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => { 
+                              if (confirm("Are you sure you want to delete this lead?")) {
+                                dispatch(deleteLead(l.id)); 
+                                toast.success("Lead deleted"); 
+                              }
+                            }}>
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!loading && paged.length === 0 && (
+                    <tr><td colSpan={7} className="px-3 py-12 text-center text-sm text-muted-foreground">No leads match your filters.</td></tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>
