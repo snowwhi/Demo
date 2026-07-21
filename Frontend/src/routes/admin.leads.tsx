@@ -3,11 +3,12 @@ import { AppShell, CopyIcon } from "@/components/AppShell";
 import { sourceIcon } from "@/routes/dashboard.index";
 import { requireRole } from "@/lib/authGuard";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { setStatus, deleteLead, scheduleMeeting, markHotReviewed } from "@/store/leadsSlice";
+import { fetchAllLeads, updateLeadStatus, deleteLead, scheduleMeeting, reviewHotLead } from "@/store/leadsSlice";
+import { fetchEmployees } from "@/store/employeesSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Lead, LeadStatus } from "@/store/types";
 import { toast } from "sonner";
 import { Flame, CheckCircle2, Trash2, Calendar, Download } from "lucide-react";
@@ -28,8 +29,13 @@ const TABS: Array<{ key: "all" | LeadStatus; label: string }> = [
 
 function AdminLeads() {
   const dispatch = useAppDispatch();
-  const leads = useAppSelector(s => s.leads.items);
+  const { items: leads, loading } = useAppSelector(s => s.leads);
   const employees = useAppSelector(s => s.employees.items);
+
+  useEffect(() => {
+    dispatch(fetchAllLeads({ limit: 5000 })); // Fetch enough for client-side filtering to work as before
+    dispatch(fetchEmployees());
+  }, [dispatch]);
 
   const [tab, setTab] = useState<"all" | LeadStatus>("all");
   const [q, setQ] = useState("");
@@ -45,7 +51,7 @@ function AdminLeads() {
   const filtered = useMemo(() => {
     return leads.filter(l => {
       if (tab !== "all" && l.status !== tab) return false;
-      if (employeeFilter && l.employeeId !== employeeFilter) return false;
+      if (employeeFilter && l.employeeId !== Number(employeeFilter)) return false;
       if (sourceFilter && !l.sources.includes(sourceFilter)) return false;
       if (countryFilter && l.country !== countryFilter) return false;
       if (dateFrom && new Date(l.createdAt) < new Date(dateFrom)) return false;
@@ -98,16 +104,18 @@ function AdminLeads() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">All leads</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{filtered.length} matching · {leads.length} total</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {loading ? "Loading leads..." : `${filtered.length} matching · ${leads.length} total`}
+            </p>
           </div>
-          <Button variant="outline" onClick={exportCsv}><Download className="mr-2 h-4 w-4" /> Export CSV</Button>
+          <Button variant="outline" onClick={exportCsv} disabled={loading}><Download className="mr-2 h-4 w-4" /> Export CSV</Button>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {TABS.map(t => (
             <button
               key={t.key}
-              onClick={() => setTab(t.key)}
+              onClick={() => { setTab(t.key); setPage(1); }}
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
                 tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-accent/10"
               }`}
@@ -119,27 +127,27 @@ function AdminLeads() {
         </div>
 
         <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6">
-          <Input placeholder="Search name or phone" value={q} onChange={e => setQ(e.target.value)} className="lg:col-span-2" />
-          <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={employeeFilter} onChange={e => setEmployeeFilter(e.target.value)}>
+          <Input placeholder="Search name or phone" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} className="lg:col-span-2" />
+          <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={employeeFilter} onChange={e => { setEmployeeFilter(e.target.value); setPage(1); }}>
             <option value="">All employees</option>
             {employees.filter(e => e.role === "employee").map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
-          <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={sourceFilter} onChange={e => setSourceFilter(e.target.value)}>
+          <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={sourceFilter} onChange={e => { setSourceFilter(e.target.value); setPage(1); }}>
             <option value="">All sources</option>
             {sources.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={countryFilter} onChange={e => setCountryFilter(e.target.value)}>
+          <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={countryFilter} onChange={e => { setCountryFilter(e.target.value); setPage(1); }}>
             <option value="">All countries</option>
             {countries.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:col-span-2 lg:col-span-1">
             <label className="flex flex-col gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
               From
-              <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="min-w-0" />
+              <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); }} className="min-w-0" />
             </label>
             <label className="flex flex-col gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
               To
-              <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="min-w-0" />
+              <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1); }} className="min-w-0" />
             </label>
           </div>
         </div>
@@ -161,9 +169,14 @@ function AdminLeads() {
               {paged.map(l => {
                 const emp = employees.find(e => e.id === l.employeeId);
                 return (
-                  <tr key={l.id} onClick={() => { setDetail(l); if (l.status === "hot") dispatch(markHotReviewed(l.id)); }} className="cursor-pointer border-t border-border hover:bg-accent/5">
+                  <tr key={l.id} onClick={() => { setDetail(l); if (l.status === "hot" && !l.hotReviewedByAdmin) dispatch(reviewHotLead(l.id)); }} className="cursor-pointer border-t border-border hover:bg-accent/5">
                     <td className="px-3 py-3">
-                      <div className="font-medium">{l.clientName}</div>
+                      <div className="font-medium flex items-center gap-2">
+                        {l.clientName}
+                        {l.status === "hot" && !l.hotReviewedByAdmin && (
+                          <span className="h-2 w-2 rounded-full bg-primary" title="New Hot Lead" />
+                        )}
+                      </div>
                       {l.meetingDate && <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-primary"><Calendar className="h-3 w-3" /> {new Date(l.meetingDate).toLocaleDateString()}</div>}
                     </td>
                     <td className="px-3 py-3 text-muted-foreground">
@@ -189,10 +202,10 @@ function AdminLeads() {
                     </td>
                     <td className="px-3 py-3 text-right" onClick={e => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => dispatch(setStatus({ id: l.id, status: l.status === "hot" ? "new" : "hot" }))}>
+                        <Button size="sm" variant="ghost" onClick={() => dispatch(updateLeadStatus({ id: l.id, status: l.status === "hot" ? "new" : "hot" }))}>
                           <Flame className={`h-4 w-4 ${l.status === "hot" ? "text-primary" : ""}`} />
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => dispatch(setStatus({ id: l.id, status: "converted" }))}>
+                        <Button size="sm" variant="ghost" onClick={() => dispatch(updateLeadStatus({ id: l.id, status: "converted" }))}>
                           <CheckCircle2 className="h-4 w-4" />
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => {
@@ -201,7 +214,12 @@ function AdminLeads() {
                         }}>
                           <Calendar className="h-4 w-4" />
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => { dispatch(deleteLead(l.id)); toast.success("Lead deleted"); }}>
+                        <Button size="sm" variant="ghost" onClick={() => { 
+                          if (confirm("Are you sure you want to delete this lead?")) {
+                            dispatch(deleteLead(l.id)); 
+                            toast.success("Lead deleted"); 
+                          }
+                        }}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>

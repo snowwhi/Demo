@@ -13,12 +13,21 @@ export interface Employee {
 }
 
 export interface LeadEdit {
-  at: string;
-  by: string;
-  byName: string;
-  field: string;
-  from: string;
-  to: string;
+  id?: string;
+  leadId?: string;
+  employeeId?: string;
+  employeeName?: string;
+  fieldEdited?: string;
+  oldValue?: string;
+  newValue?: string;
+  editedAt?: string;
+  // Mock fallback support for existing UI
+  at?: string;
+  by?: string;
+  byName?: string;
+  field?: string;
+  from?: string;
+  to?: string;
 }
 
 export interface Lead {
@@ -28,7 +37,6 @@ export interface Lead {
   country: string;
   countryCode: string;
   phone: string;
-  /** One or more sources (Facebook, WhatsApp, etc.) */
   sources: string[];
   sourceLink: string;
   screenshotUrl: string;
@@ -44,10 +52,42 @@ export interface Lead {
 export interface AttendanceSession {
   id: string;
   employeeId: string;
+  employeeName?: string;
   loginTime: string;
   logoutTime: string | null;
   lastSeenAt: string;
   date: string;
   activeMinutes: number;
   idleMinutes: number;
+}
+
+export interface ActivityLog {
+  id: string;
+  sessionId: string;
+  employeeId: string;
+  eventType: 'active' | 'idle';
+  startTime: string;
+  endTime: string | null;
+  durationMinutes: number | null;
+}
+
+export interface DashboardStats {
+  totalLeads: number;
+  newLeads: number;
+  hotLeads: number;
+  convertedLeads: number;
+  totalEmployees: number;
+  activeEmployees: number;
+  conversionRate: number;
+}
+
+export interface LeadsBySource {
+  source: string;
+  count: number;
+}
+
+export interface LeadsByEmployee {
+  employeeId: string;
+  employeeName: string;
+  leadCount: number;
 }

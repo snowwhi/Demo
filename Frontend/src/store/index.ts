@@ -5,9 +5,10 @@ import leads from "./leadsSlice";
 import employees from "./employeesSlice";
 import theme from "./themeSlice";
 import activity from "./activitySlice";
+import dashboard from "./dashboardSlice";
 
 export const store = configureStore({
-  reducer: { auth, leads, employees, theme, activity },
+  reducer: { auth, leads, employees, theme, activity, dashboard },
 });
 
 export type RootState = ReturnType<typeof store.getState>;

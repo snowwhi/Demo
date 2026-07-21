@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { addLead } from "@/store/leadsSlice";
+import { createLead, fetchMyLeads } from "@/store/leadsSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,6 @@ import {
   Check, ChevronsUpDown, X, Plus,
   Facebook, Instagram, Linkedin, Globe, MessageCircle, Users, Sparkles,
 } from "lucide-react";
-import type { Lead } from "@/store/types";
 
 export const Route = createFileRoute("/dashboard/")({
   component: NewLeadPage,
@@ -50,10 +49,17 @@ function NewLeadPage() {
   const [otherSource, setOtherSource] = useState("");
   const [sourceLink, setSourceLink] = useState("");
   const [notes, setNotes] = useState("");
-  const [screenshotName, setScreenshotName] = useState("");
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [meetingDate, setMeetingDate] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [countryOpen, setCountryOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // This page relies on s.leads.items for the duplicate-phone check and
+  // today's-count display, so make sure the employee's own leads are loaded.
+  useEffect(() => {
+    dispatch(fetchMyLeads(undefined));
+  }, [dispatch]);
 
   const selectedCountry = useMemo(() => COUNTRIES.find(c => c.code === countryCode)!, [countryCode]);
   const todaysLeads = leads.filter(l => l.employeeId === user?.id && new Date(l.createdAt).toDateString() === new Date().toDateString());
@@ -81,39 +87,44 @@ function NewLeadPage() {
 
   const reset = () => {
     setClientName(""); setPhone(""); setSources([]); setOtherSource("");
-    setSourceLink(""); setNotes(""); setScreenshotName(""); setMeetingDate(""); setErrors({});
+    setSourceLink(""); setNotes(""); setScreenshotFile(null); setMeetingDate(""); setErrors({});
+    const fileInput = document.getElementById("screenshot") as HTMLInputElement | null;
+    if (fileInput) fileInput.value = "";
     setTimeout(() => document.getElementById("clientName")?.focus(), 0);
   };
 
-  const submit = (e: React.FormEvent) => {
+  const buildFormData = (effectiveSources: string[]) => {
+    const fd = new FormData();
+    fd.append("clientName", clientName.trim());
+    fd.append("country", selectedCountry.name);
+    fd.append("countryCode", selectedCountry.callingCode);
+    fd.append("phone", phone.replace(/\D/g, ""));
+    effectiveSources.forEach(s => fd.append("sources", s));
+    if (sourceLink.trim()) fd.append("sourceLink", sourceLink.trim());
+    if (notes.trim()) fd.append("notes", notes.trim());
+    if (meetingDate) fd.append("meetingDate", new Date(meetingDate).toISOString());
+    if (screenshotFile) fd.append("screenshot", screenshotFile);
+    return fd;
+  };
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateAll() || !user) return;
 
     const dupe = leads.find(l => l.countryCode === selectedCountry.callingCode && l.phone.replace(/\D/g, "") === phone.replace(/\D/g, ""));
     const effectiveSources = sources.map(s => s === "Other" ? otherSource.trim() : s).filter(Boolean);
 
-    const doSubmit = () => {
-      const newLead: Lead = {
-        id: `l${Date.now()}`,
-        employeeId: user.id,
-        clientName: clientName.trim(),
-        country: selectedCountry.name,
-        countryCode: selectedCountry.callingCode,
-        phone: phone.replace(/\D/g, ""),
-        sources: effectiveSources,
-        sourceLink: sourceLink.trim(),
-        screenshotUrl: screenshotName ? `mock://${screenshotName}` : "",
-        notes: notes.trim(),
-        status: "new",
-        meetingDate: meetingDate ? new Date(meetingDate).toISOString() : null,
-        hotReviewedByAdmin: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        editHistory: [],
-      };
-      dispatch(addLead(newLead));
-      toast.success("Lead submitted");
-      reset();
+    const doSubmit = async () => {
+      setSubmitting(true);
+      try {
+        await dispatch(createLead(buildFormData(effectiveSources))).unwrap();
+        toast.success("Lead submitted");
+        reset();
+      } catch (err: any) {
+        toast.error(typeof err === "string" ? err : "Failed to submit lead");
+      } finally {
+        setSubmitting(false);
+      }
     };
 
     if (dupe) {
@@ -273,9 +284,9 @@ function NewLeadPage() {
             id="screenshot"
             type="file"
             accept="image/*"
-            onChange={e => setScreenshotName(e.target.files?.[0]?.name ?? "")}
+            onChange={e => setScreenshotFile(e.target.files?.[0] ?? null)}
           />
-          {screenshotName && <p className="text-xs text-muted-foreground">Selected: {screenshotName}</p>}
+          {screenshotFile && <p className="text-xs text-muted-foreground">Selected: {screenshotFile.name}</p>}
         </div>
 
         <div className="space-y-1.5">
@@ -284,7 +295,7 @@ function NewLeadPage() {
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" size="lg">Submit lead</Button>
+          <Button type="submit" size="lg" disabled={submitting}>{submitting ? "Submitting…" : "Submit lead"}</Button>
         </div>
       </form>
     </div>

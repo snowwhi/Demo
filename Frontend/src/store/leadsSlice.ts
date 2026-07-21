@@ -1,61 +1,188 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Lead, LeadStatus, LeadEdit } from "./types";
-import { MOCK_LEADS } from "@/lib/mockData";
+import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
+import type { Lead, LeadStatus } from "./types";
+import { api } from "../lib/api";
 
 interface LeadsState {
   items: Lead[];
+  loading: boolean;
+  error: string | null;
 }
 
-const initial: LeadsState = { items: MOCK_LEADS };
+const initial: LeadsState = {
+  items: [],
+  loading: false,
+  error: null,
+};
+
+export const fetchMyLeads = createAsyncThunk(
+  "leads/fetchMyLeads",
+  async (filters: Record<string, any> | undefined, { rejectWithValue }) => {
+    try {
+      return await api.leads.getMine(filters);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to fetch leads");
+    }
+  }
+);
+
+export const fetchAllLeads = createAsyncThunk(
+  "leads/fetchAllLeads",
+  async (filters: Record<string, any> | undefined, { rejectWithValue }) => {
+    try {
+      return await api.leads.getAll(filters);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to fetch leads");
+    }
+  }
+);
+
+export const createLead = createAsyncThunk(
+  "leads/createLead",
+  async (formData: FormData, { rejectWithValue }) => {
+    try {
+      return await api.leads.create(formData);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to create lead");
+    }
+  }
+);
+
+export const updateLead = createAsyncThunk(
+  "leads/updateLead",
+  async ({ id, formData }: { id: string; formData: FormData }, { rejectWithValue }) => {
+    try {
+      return await api.leads.update(id, formData);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to update lead");
+    }
+  }
+);
+
+export const updateLeadStatus = createAsyncThunk(
+  "leads/updateLeadStatus",
+  async ({ id, status }: { id: string; status: LeadStatus }, { rejectWithValue }) => {
+    try {
+      return await api.leads.updateStatus(id, status);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to update lead status");
+    }
+  }
+);
+
+export const scheduleMeeting = createAsyncThunk(
+  "leads/scheduleMeeting",
+  async ({ id, date }: { id: string; date: string }, { rejectWithValue }) => {
+    try {
+      return await api.leads.scheduleMeeting(id, date);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to schedule meeting");
+    }
+  }
+);
+
+export const reviewHotLead = createAsyncThunk(
+  "leads/reviewHotLead",
+  async (id: string, { rejectWithValue }) => {
+    try {
+      return await api.leads.reviewHot(id);
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to review lead");
+    }
+  }
+);
+
+export const deleteLead = createAsyncThunk(
+  "leads/deleteLead",
+  async (id: string, { rejectWithValue }) => {
+    try {
+      await api.leads.delete(id);
+      return id;
+    } catch (err: any) {
+      return rejectWithValue(err.message || "Failed to delete lead");
+    }
+  }
+);
 
 const slice = createSlice({
   name: "leads",
   initialState: initial,
   reducers: {
-    addLead(state, action: PayloadAction<Lead>) {
+    clearError(state) {
+      state.error = null;
+    }
+  },
+  extraReducers: (builder) => {
+    // fetchMyLeads — backend returns { success, data: Lead[] } (already unwrapped to Lead[] by api.ts)
+    builder.addCase(fetchMyLeads.pending, (state) => {
+      state.loading = true;
+      state.error = null;
+    });
+    builder.addCase(fetchMyLeads.fulfilled, (state, action) => {
+      state.loading = false;
+      state.items = action.payload;
+    });
+    builder.addCase(fetchMyLeads.rejected, (state, action) => {
+      state.loading = false;
+      state.error = action.payload as string;
+    });
+
+    // fetchAllLeads — same shape: plain Lead[]
+    builder.addCase(fetchAllLeads.pending, (state) => {
+      state.loading = true;
+      state.error = null;
+    });
+    builder.addCase(fetchAllLeads.fulfilled, (state, action) => {
+      state.loading = false;
+      state.items = action.payload;
+    });
+    builder.addCase(fetchAllLeads.rejected, (state, action) => {
+      state.loading = false;
+      state.error = action.payload as string;
+    });
+
+    // createLead
+    builder.addCase(createLead.fulfilled, (state, action) => {
       state.items.unshift(action.payload);
-    },
-    updateLead(state, action: PayloadAction<{ id: string; changes: Partial<Lead>; editor?: { id: string; name: string } }>) {
-      const { id, changes, editor } = action.payload;
-      const lead = state.items.find(l => l.id === id);
-      if (!lead) return;
-      const history: LeadEdit[] = editor
-        ? Object.entries(changes)
-            .filter(([k]) => (lead as any)[k] !== undefined && (lead as any)[k] !== (changes as any)[k])
-            .map(([k, v]) => ({
-              at: new Date().toISOString(),
-              by: editor.id,
-              byName: editor.name,
-              field: k,
-              from: String((lead as any)[k] ?? ""),
-              to: String(v ?? ""),
-            }))
-        : [];
-      Object.assign(lead, changes);
-      lead.updatedAt = new Date().toISOString();
-      lead.editHistory.push(...history);
-    },
-    setStatus(state, action: PayloadAction<{ id: string; status: LeadStatus }>) {
-      const lead = state.items.find(l => l.id === action.payload.id);
-      if (lead) {
-        lead.status = action.payload.status;
-        lead.updatedAt = new Date().toISOString();
-        if (action.payload.status === "hot") lead.hotReviewedByAdmin = false;
+    });
+
+    // updateLead
+    builder.addCase(updateLead.fulfilled, (state, action) => {
+      const index = state.items.findIndex(l => l.id === action.payload.id);
+      if (index !== -1) {
+        state.items[index] = action.payload;
       }
-    },
-    markHotReviewed(state, action: PayloadAction<string>) {
-      const lead = state.items.find(l => l.id === action.payload);
-      if (lead) lead.hotReviewedByAdmin = true;
-    },
-    scheduleMeeting(state, action: PayloadAction<{ id: string; date: string | null }>) {
-      const lead = state.items.find(l => l.id === action.payload.id);
-      if (lead) lead.meetingDate = action.payload.date;
-    },
-    deleteLead(state, action: PayloadAction<string>) {
+    });
+
+    // updateLeadStatus
+    builder.addCase(updateLeadStatus.fulfilled, (state, action) => {
+      const index = state.items.findIndex(l => l.id === action.payload.id);
+      if (index !== -1) {
+        state.items[index] = action.payload;
+      }
+    });
+
+    // scheduleMeeting
+    builder.addCase(scheduleMeeting.fulfilled, (state, action) => {
+      const index = state.items.findIndex(l => l.id === action.payload.id);
+      if (index !== -1) {
+        state.items[index] = action.payload;
+      }
+    });
+
+    // reviewHotLead
+    builder.addCase(reviewHotLead.fulfilled, (state, action) => {
+      const index = state.items.findIndex(l => l.id === action.payload.id);
+      if (index !== -1) {
+        state.items[index] = action.payload;
+      }
+    });
+
+    // deleteLead
+    builder.addCase(deleteLead.fulfilled, (state, action) => {
       state.items = state.items.filter(l => l.id !== action.payload);
-    },
+    });
   },
 });
 
-export const { addLead, updateLead, setStatus, markHotReviewed, scheduleMeeting, deleteLead } = slice.actions;
+export const { clearError } = slice.actions;
 export default slice.reducer;

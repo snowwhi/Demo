@@ -1,5 +1,6 @@
 import { validationResult } from 'express-validator';
 
+// ✅ Named export 'validate' (what your routes are importing)
 export const validate = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -11,3 +12,6 @@ export const validate = (req, res, next) => {
   }
   next();
 };
+
+// Also export as default for backward compatibility
+export default validate;

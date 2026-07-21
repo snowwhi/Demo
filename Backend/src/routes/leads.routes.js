@@ -1,29 +1,62 @@
-import { Router } from 'express';
+import express from 'express';
+import { requireAuth, requireEmployee, requireAdmin } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
-import { requireAuth, requireAdmin, requireEmployee } from '../middleware/auth.js';
-import { leadStatusQueryValidator, paginationValidators } from '../middleware/validators.js';
 import { validate } from '../middleware/validate.js';
+import { createLeadValidators } from '../middleware/validators.js';
 import {
-  createLead, getMyLeads, getLead, updateLead, deleteLead,
-  updateMeeting, reviewHot, getUnreviewedHotCount, getUpcomingMeetings,
-  getAllLeads, exportLeads
+  createLead,
+  getMyLeads,
+  getAllLeads,
+  getLeadById,
+  updateLead,
+  deleteLead,
+  scheduleMeeting,
+  reviewHotLead,
+  getUnreviewedHotCount,
+  getUpcomingMeetings,
+  exportLeads,
 } from '../controllers/leads.controller.js';
 
-const router = Router();
+const router = express.Router();
 
-router.get('/hot/unreviewed-count', requireAdmin, getUnreviewedHotCount);
-router.get('/meetings/upcoming', requireAdmin, getUpcomingMeetings);
+// GET /api/leads/mine - Get current employee's leads
+router.get('/mine', requireEmployee, getMyLeads);
+
+// GET /api/leads/all - Get all leads (admin only)
+router.get('/all', requireAdmin, getAllLeads);
+
+// GET /api/leads/export - CSV export (admin only)
 router.get('/export', requireAdmin, exportLeads);
-router.get('/mine', requireEmployee, leadStatusQueryValidator, paginationValidators, validate, getMyLeads);
-router.get('/', requireAdmin, leadStatusQueryValidator, paginationValidators, validate, getAllLeads);
 
-router.post('/', requireEmployee, upload.single('screenshot'), createLead);
+// GET /api/leads/hot/unreviewed-count - notification badge count (admin only)
+router.get('/hot/unreviewed-count', requireAdmin, getUnreviewedHotCount);
 
-router.get('/:id', requireAuth, getLead);
-router.patch('/:id', requireAuth, updateLead);
+// GET /api/leads/meetings/upcoming - next 7 days of scheduled meetings (admin only)
+router.get('/meetings/upcoming', requireAdmin, getUpcomingMeetings);
+
+// POST /api/leads - Create new lead (employee only) WITH VALIDATION
+router.post(
+  '/',
+  requireEmployee,
+  upload.single('screenshot'),
+  createLeadValidators,
+  validate,
+  createLead
+);
+
+// GET /api/leads/:id - Get single lead
+router.get('/:id', requireAuth, getLeadById);
+
+// PUT /api/leads/:id - Update lead
+router.put('/:id', requireAuth, updateLead);
+
+// DELETE /api/leads/:id - Delete lead
 router.delete('/:id', requireAuth, deleteLead);
 
-router.patch('/:id/meeting', requireAdmin, updateMeeting);
-router.patch('/:id/review-hot', requireAdmin, reviewHot);
+// PATCH /api/leads/:id/meeting - Schedule a meeting (admin only)
+router.patch('/:id/meeting', requireAdmin, scheduleMeeting);
+
+// PATCH /api/leads/:id/review-hot - Mark a hot lead reviewed (admin only)
+router.patch('/:id/review-hot', requireAdmin, reviewHotLead);
 
 export default router;
