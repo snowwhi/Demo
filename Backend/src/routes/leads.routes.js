@@ -47,8 +47,11 @@ router.post(
 // GET /api/leads/:id - Get single lead
 router.get('/:id', requireAuth, getLeadById);
 
-// PUT /api/leads/:id - Update lead
+// PUT /api/leads/:id - Update lead (full replace semantics via HTTP spec)
 router.put('/:id', requireAuth, updateLead);
+
+// PATCH /api/leads/:id - Partial update lead (used by frontend api.ts)
+router.patch('/:id', requireAuth, updateLead);
 
 // DELETE /api/leads/:id - Delete lead
 router.delete('/:id', requireAuth, deleteLead);

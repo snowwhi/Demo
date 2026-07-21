@@ -59,26 +59,20 @@ export const requireAuth = async (req, res, next) => {
   }
 };
 
-// ✅ FIXED: Convert requireAdmin from array to a function
+// Runs requireAuth first, then checks for admin role.
 export const requireAdmin = async (req, res, next) => {
-  await requireAuth(req, res, (err) => {
-    if (err) {
-      return next(err);
-    }
-    if (req.user.role !== 'admin') {
+  await requireAuth(req, res, async () => {
+    if (!req.user || req.user.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Forbidden: Admin only' });
     }
     next();
   });
 };
 
-// ✅ FIXED: Convert requireEmployee from array to a function
+// Runs requireAuth first, then checks for employee role.
 export const requireEmployee = async (req, res, next) => {
-  await requireAuth(req, res, (err) => {
-    if (err) {
-      return next(err);
-    }
-    if (req.user.role !== 'employee') {
+  await requireAuth(req, res, async () => {
+    if (!req.user || req.user.role !== 'employee') {
       return res.status(403).json({ success: false, message: 'Forbidden: Employee only' });
     }
     next();

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { setStatus, deleteLead } from "@/store/leadsSlice";
+import { updateLeadStatus, deleteLead } from "@/store/leadsSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -114,15 +114,24 @@ function MyLeads() {
                       <td className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
                         {editable ? (
                           <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" onClick={() => {
-                              dispatch(setStatus({ id: l.id, status: l.status === "hot" ? "new" : "hot" }));
-                              toast.success(l.status === "hot" ? "Unflagged" : "Marked as hot");
+                            <Button size="sm" variant="ghost" onClick={async () => {
+                              const newStatus = l.status === "hot" ? "new" : "hot";
+                              try {
+                                await dispatch(updateLeadStatus({ id: l.id, status: newStatus })).unwrap();
+                                toast.success(l.status === "hot" ? "Unflagged" : "Marked as hot");
+                              } catch {
+                                toast.error("Failed to update status");
+                              }
                             }}>
                               <Flame className={`h-4 w-4 ${l.status === "hot" ? "text-primary" : ""}`} />
                             </Button>
-                            <Button size="sm" variant="ghost" onClick={() => {
-                              dispatch(setStatus({ id: l.id, status: "converted" }));
-                              toast.success("Marked converted");
+                            <Button size="sm" variant="ghost" onClick={async () => {
+                              try {
+                                await dispatch(updateLeadStatus({ id: l.id, status: "converted" })).unwrap();
+                                toast.success("Marked converted");
+                              } catch {
+                                toast.error("Failed to update status");
+                              }
                             }}>
                               <CheckCircle2 className="h-4 w-4" />
                             </Button>

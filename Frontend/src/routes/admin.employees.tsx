@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { requireRole } from "@/lib/authGuard";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { addEmployee, activate, deactivate } from "@/store/employeesSlice";
+import { createEmployee, updateEmployeeStatus, forceLogoutEmployee } from "@/store/employeesSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Employee } from "@/store/types";
 import { UserPlus, LogOut } from "lucide-react";
 
 export const Route = createFileRoute("/admin/employees")({
@@ -26,23 +25,20 @@ function EmployeesPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
 
-  const create = (e: React.FormEvent) => {
+  const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return toast.error("Name and email required");
-    const emp: Employee = {
-      id: `e${Date.now()}`,
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      role: "employee",
-      status: "active",
-      joinedAt: new Date().toISOString().slice(0, 10),
-    };
-    dispatch(addEmployee(emp));
-    toast.success("Employee added");
-    setOpen(false);
-    setName(""); setEmail(""); setPhone("");
+    if (!password || password.length < 8) return toast.error("Password must be at least 8 characters");
+    try {
+      await dispatch(createEmployee({ name: name.trim(), email: email.trim(), phone: phone.trim(), password })).unwrap();
+      toast.success("Employee added");
+      setOpen(false);
+      setName(""); setEmail(""); setPhone(""); setPassword("");
+    } catch (err: any) {
+      toast.error(typeof err === "string" ? err : "Failed to create employee");
+    }
   };
 
   return (
@@ -63,6 +59,7 @@ function EmployeesPage() {
                 <div className="space-y-1.5"><Label>Name</Label><Input value={name} onChange={e => setName(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label>Phone</Label><Input value={phone} onChange={e => setPhone(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label>Password</Label><Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min. 8 characters" /></div>
                 <div className="flex justify-end"><Button type="submit">Create</Button></div>
               </form>
             </DialogContent>
@@ -93,13 +90,30 @@ function EmployeesPage() {
                   <td className="px-4 py-3 text-muted-foreground">{emp.joinedAt}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => toast.success(`${emp.name} force-logged out`)}>
+                      <Button size="sm" variant="ghost" onClick={async () => {
+                        try {
+                          await dispatch(forceLogoutEmployee(emp.id)).unwrap();
+                          toast.success(`${emp.name} force-logged out`);
+                        } catch {
+                          toast.error("Force logout failed");
+                        }
+                      }}>
                         <LogOut className="mr-1 h-3 w-3" /> Force logout
                       </Button>
                       {emp.status === "active" ? (
-                        <Button size="sm" variant="outline" onClick={() => { dispatch(deactivate(emp.id)); toast.success("Deactivated"); }}>Deactivate</Button>
+                        <Button size="sm" variant="outline" onClick={async () => {
+                          try {
+                            await dispatch(updateEmployeeStatus({ id: emp.id, status: "inactive" })).unwrap();
+                            toast.success("Deactivated");
+                          } catch { toast.error("Failed to deactivate"); }
+                        }}>Deactivate</Button>
                       ) : (
-                        <Button size="sm" variant="outline" onClick={() => { dispatch(activate(emp.id)); toast.success("Activated"); }}>Activate</Button>
+                        <Button size="sm" variant="outline" onClick={async () => {
+                          try {
+                            await dispatch(updateEmployeeStatus({ id: emp.id, status: "active" })).unwrap();
+                            toast.success("Activated");
+                          } catch { toast.error("Failed to activate"); }
+                        }}>Activate</Button>
                       )}
                     </div>
                   </td>

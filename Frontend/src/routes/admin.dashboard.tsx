@@ -32,7 +32,7 @@ function AdminDashboard() {
   const statusData = leadsByStatus.map(s => ({ name: s.status, value: s.count }));
 
   const perEmployee = leadsByEmployee.map(e => ({
-    name: e.employeeName.split(" ")[0],
+    name: e.employeeName ? e.employeeName.split(" ")[0] : "—",
     leads: e.leadCount,
   }));
 

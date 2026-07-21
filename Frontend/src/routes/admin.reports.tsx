@@ -42,7 +42,7 @@ function Reports() {
 
   const hot = filtered.filter(l => l.status === "hot").length;
   const converted = filtered.filter(l => l.status === "converted").length;
-  const ratio = hot === 0 ? 0 : Math.round((converted / (hot + converted)) * 100);
+  const ratio = (hot + converted) === 0 ? 0 : Math.round((converted / (hot + converted)) * 100);
 
   return (
     <AppShell variant="admin">

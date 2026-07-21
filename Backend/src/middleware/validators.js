@@ -43,35 +43,34 @@ export const leadStatusQueryValidator = [
   query('status').optional().isIn(LEAD_STATUSES).withMessage('Invalid status filter')
 ];
 
-// ✅ ADD THIS — Validators for creating a lead
+// Validators for creating a lead (field names match leads.controller.js)
 export const createLeadValidators = [
-  body('leadName')
+  body('clientName')
     .trim()
     .notEmpty()
-    .withMessage('Lead name is required')
+    .withMessage('Client name is required')
     .isLength({ max: 255 })
-    .withMessage('Lead name cannot exceed 255 characters'),
-  
+    .withMessage('Client name cannot exceed 255 characters'),
+
   body('phone')
     .trim()
     .notEmpty()
     .withMessage('Phone number is required')
     .isLength({ max: 20 })
     .withMessage('Phone number cannot exceed 20 characters'),
-  
+
   body('status')
     .optional()
     .isIn(LEAD_STATUSES)
     .withMessage(`Status must be one of: ${LEAD_STATUSES.join(', ')}`),
-  
-  body('source')
+
+  body('sourceLink')
     .optional()
     .trim()
-    .isLength({ max: 100 })
-    .withMessage('Source cannot exceed 100 characters'),
-  
-  // sources is handled via form-data with multiple values
-  // We don't validate it here since it's optional and can be an array
+    .isLength({ max: 2048 })
+    .withMessage('Source link cannot exceed 2048 characters'),
+
+  // sources is handled via multipart form-data (multiple values); validated in controller
 ];
 
 // ===== PAGINATION VALIDATORS =====

@@ -61,7 +61,7 @@ function NewLeadPage() {
     dispatch(fetchMyLeads(undefined));
   }, [dispatch]);
 
-  const selectedCountry = useMemo(() => COUNTRIES.find(c => c.code === countryCode)!, [countryCode]);
+  const selectedCountry = useMemo(() => COUNTRIES.find(c => c.code === countryCode) ?? COUNTRIES[0], [countryCode]);
   const todaysLeads = leads.filter(l => l.employeeId === user?.id && new Date(l.createdAt).toDateString() === new Date().toDateString());
 
   const toggleSource = (s: string) => {

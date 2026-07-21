@@ -69,10 +69,6 @@ export const createLead = async (req, res, next) => {
     if (sources.length === 0) {
       return res.status(400).json({ success: false, message: 'At least one lead source is required' });
     }
-    const invalidSource = sources.find((s) => !ALLOWED_SOURCES.includes(s) && !ALLOWED_SOURCES.includes(req.body.sourceType));
-    // sources may contain custom "Other" labels rather than the enum value itself —
-    // if the frontend sends the enum separately, adjust this check to match its contract.
-
     const needsLink = sources.some((s) => LINK_REQUIRED_SOURCES.includes(s));
     if (needsLink && (!sourceLink || !sourceLink.trim())) {
       return res.status(400).json({ success: false, message: 'Source link is required for this source' });
