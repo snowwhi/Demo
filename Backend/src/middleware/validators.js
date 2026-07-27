@@ -49,8 +49,8 @@ export const createLeadValidators = [
     .trim()
     .notEmpty()
     .withMessage('Client name is required')
-    .isLength({ max: 255 })
-    .withMessage('Client name cannot exceed 255 characters'),
+    .isLength({ max: 150 })
+    .withMessage('Client name cannot exceed 150 characters'),
 
   body('phone')
     .trim()
@@ -67,8 +67,8 @@ export const createLeadValidators = [
   body('sourceLink')
     .optional()
     .trim()
-    .isLength({ max: 2048 })
-    .withMessage('Source link cannot exceed 2048 characters'),
+    .isLength({ max: 500 })
+    .withMessage('Source link cannot exceed 500 characters'),
 
   // sources is handled via multipart form-data (multiple values); validated in controller
 ];

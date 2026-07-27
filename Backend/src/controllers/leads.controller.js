@@ -17,7 +17,7 @@ const parseSources = (input) => {
     } catch {
       // not JSON, fall through to comma-split
     }
-    return input.split(',').map((s) => s.trim()).filter(Boolean);
+    return [input.trim()].filter(Boolean);
   }
   return [];
 };
@@ -63,7 +63,7 @@ export const createLead = async (req, res, next) => {
   const connection = await pool.getConnection();
   try {
     const employeeId = req.user.employeeId;
-    const { clientName, country, countryCode, phone, sourceLink, notes } = req.body;
+    const { clientName, country, countryCode, phone, sourceLink, notes, meetingDate } = req.body;
     const sources = parseSources(req.body.sources);
 
     if (sources.length === 0) {
@@ -88,9 +88,9 @@ export const createLead = async (req, res, next) => {
 
     const [result] = await connection.query(
       `INSERT INTO leads
-        (employee_id, client_name, country, country_code, phone, source_link, screenshot_url, notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new')`,
-      [employeeId, clientName.trim(), country, countryCode, phone.trim(), sourceLink || null, screenshotUrl, notes || null]
+        (employee_id, client_name, country, country_code, phone, source_link, screenshot_url, notes, status, meeting_date)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`,
+      [employeeId, clientName.trim(), country, countryCode, phone.trim(), sourceLink || null, screenshotUrl, notes || null, meetingDate ? new Date(meetingDate) : null]
     );
     const leadId = result.insertId;
 
